@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thyroid Maze Escape Game</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0a2a;
+            font-family: 'Orbitron', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        .game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: linear-gradient(135deg, #111, #1a1a3a);
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0, 200, 255, 0.3);
+            overflow: hidden;
+        }
+        
+        #gameCanvas {
+            display: block;
+            background: #0a0a2a;
+            cursor: none;
+        }
+        
+        .game-info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 10px;
+            z-index: 10;
+        }
+        
+        .lives, .level {
+            font-size: 18px;
+            font-weight: 700;
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+        }
+        
+        .game-over, .level-complete {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            z-index: 20;
+            box-shadow: 0 0 30px rgba(255, 0, 100, 0.5);
+        }
+        
+        .game-over h2, .level-complete h2 {
+            font-size: 32px;
+            margin-bottom: 20px;
+            color: #ff0066;
+            text-shadow: 0 0 15px #ff0066;
+        }
+        
+        .level-complete h2 {
+            color: #00ff66;
+            text-shadow: 0 0 15px #00ff66;
+        }
+        
+        .btn {
+            background: linear-gradient(45deg, #00ffff, #0088ff);
+            color: #fff;
+            border: none;
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: 700;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0, 200, 255, 0.7);
+        }
+        
+        .instructions {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 14px;
+            text-align: center;
+            color: #aaa;
+        }
+        
+        .heart-icon {
+            display: inline-block;
+            color: #ff3366;
+            text-shadow: 0 0 10px #ff3366;
+        }
+        
+        .arrow-indicator {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            pointer-events: none;
+            z-index: 5;
+            display: none;
+        }
+        
+        .arrow-indicator::before {
+            content: '▲';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00ff88;
+            font-size: 24px;
+            text-shadow: 0 0 10px #00ff88;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-info">
+            <div class="lives">Lives: <span id="livesCount">3</span> <span class="heart-icon">❤️</span></div>
+            <div class="level">Level: <span id="levelCount">1</span>/100</div>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div class="arrow-indicator" id="arrowIndicator"></div>
+        
+        <div class="game-over" id="gameOver">
+            <h2>Game Over!</h2>
+            <p>You couldn't escape your thyroid exes!</p>
+            <button class="btn" id="restartBtn">Try Again</button>
+        </div>
+        
+        <div class="level-complete" id="levelComplete">
+            <h2>Level Complete!</h2>
+            <p>You've escaped this level's thyroid exes!</p>
+            <button class="btn" id="nextLevelBtn">Next Level</button>
+        </div>
+        
+        <div class="instructions">
+            Move your mouse to control the player. Avoid thyroid exes, collect hearts for extra lives, and find the exit!
+        </div>
+    </div>
+
+    <script>
+        // Game variables
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameOverScreen = document.getElementById('gameOver');
+        const levelCompleteScreen = document.getElementById('levelComplete');
+        const restartBtn = document.getElementById('restartBtn');
+        const nextLevelBtn = document.getElementById('nextLevelBtn');
+        const livesCount = document.getElementById('livesCount');
+        const levelCount = document.getElementById('levelCount');
+        const arrowIndicator = document.getElementById('arrowIndicator');
+        
+        // Game state
+        let gameRunning = true;
+        let currentLevel = 1;
+        let lives = 3;
+        let player = { x: 50, y: 50, radius: 15, color: '#00ff88' };
+        let exit = { x: 720, y: 520, radius: 20 };
+        let hearts = [];
+        let enemies = [];
+        let maze = [];
+        let cellSize = 40;
+        let cols = Math.floor(canvas.width / cellSize);
+        let rows = Math.floor(canvas.height / cellSize);
+        
+        // Enemy types with emojis
+        const enemyTypes = [
+            { name: 'Hypothyroidism', emoji: '🥶', color: '#4da6ff' },
+            { name: 'Hyperthyroidism', emoji: '🔥', color: '#ff4d4d' },
+            { name: 'Goiter', emoji: '🦵', color: '#ffcc00' },
+            { name: 'Nodules', emoji: '🔴', color: '#ff66cc' },
+            { name: 'Papillary Carcinoma', emoji: '🩸', color: '#cc0000' },
+            { name: 'Graves Disease', emoji: '⚰️', color: '#9933ff' },
+            { name: 'Hashimotos', emoji: '🦠', color: '#00cc99' },
+            { name: 'Thyroid Cancer', emoji: '☠️', color: '#660066' }
+        ];
+        
+        // Sound effects
+        const sounds = {
+            walk: new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZURE'),
+            collect: new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZURE'),
+            hit: new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZURE'),
+            levelUp: new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZURE'),
+            gameOver: new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZURE')
+        };
+        
+        // Initialize speech synthesis
+        const synth = window.speechSynthesis;
+        
+        // Initialize game
+        function init() {
+            generateMaze();
+            placeHearts();
+            placeEnemies();
+            gameLoop();
+        }
+        
+        // Generate maze for the current level
+        function generateMaze() {
+            maze = [];
+            for (let y = 0; y < rows; y++) {
+                maze[y] = [];
+                for (let x = 0; x < cols; x++) {
+                    // Border walls
+                    if (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) {
+                        maze[y][x] = 1;
+                    } else {
+                        maze[y][x] = 0;
+                    }
+                }
+            }
+            
+            // Add random walls based on level
+            const wallCount = Math.min(30 + currentLevel * 2, 150);
+            for (let i = 0; i < wallCount; i++) {
+                const x = Math.floor(Math.random() * (cols - 2)) + 1;
+                const y = Math.floor(Math.random() * (rows - 2)) + 1;
+                
+                // Don't place walls on player or exit
+                if (!(x === 1 && y === 1) && !(x === cols - 2 && y === rows - 2)) {
+                    maze[y][x] = 1;
+                }
+            }
+            
+            // Ensure there's a path from player to exit
+            ensurePath();
+        }
+        
+        // Ensure there's a path from player to exit
+        function ensurePath() {
+            // Simple path clearing - in a real game, you'd use pathfinding algorithms
+            for (let i = 1; i < cols - 1; i++) {
+                if (Math.random() > 0.3) maze[1][i] = 0;
+                if (Math.random() > 0.3) maze[rows - 2][i] = 0;
+            }
+            for (let i = 1; i < rows - 1; i++) {
+                if (Math.random() > 0.3) maze[i][1] = 0;
+                if (Math.random() > 0.3) maze[i][cols - 2] = 0;
+            }
+        }
+        
+        // Place hearts in the maze
+        function placeHearts() {
+            hearts = [];
+            const heartCount = Math.min(3 + Math.floor(currentLevel / 5), 10);
+            
+            for (let i = 0; i < heartCount; i++) {
+                let placed = false;
+                while (!placed) {
+                    const x = Math.floor(Math.random() * (cols - 2)) + 1;
+                    const y = Math.floor(Math.random() * (rows - 2)) + 1;
+                    
+                    if (maze[y][x] === 0 && 
+                        !(x === 1 && y === 1) && 
+                        !(x === cols - 2 && y === rows - 2)) {
+                        hearts.push({
+                            x: x * cellSize + cellSize / 2,
+                            y: y * cellSize + cellSize / 2,
+                            radius: 12,
+                            collected: false
+                        });
+                        placed = true;
+                    }
+                }
+            }
+        }
+        
+        // Place enemies in the maze
+        function placeEnemies() {
+            enemies = [];
+            const enemyCount = Math.min(2 + Math.floor(currentLevel / 3), 15);
+            
+            for (let i = 0; i < enemyCount; i++) {
+                let placed = false;
+                while (!placed) {
+                    const x = Math.floor(Math.random() * (cols - 2)) + 1;
+                    const y = Math.floor(Math.random() * (rows - 2)) + 1;
+                    
+                    if (maze[y][x] === 0 && 
+                        !(x === 1 && y === 1) && 
+                        !(x === cols - 2 && y === rows - 2) &&
+                        Math.abs(x - 1) > 3 && Math.abs(y - 1) > 3) {
+                        
+                        const typeIndex = Math.floor(Math.random() * enemyTypes.length);
+                        const enemyType = enemyTypes[typeIndex];
+                        
+                        enemies.push({
+                            x: x * cellSize + cellSize / 2,
+                            y: y * cellSize + cellSize / 2,
+                            radius: 15,
+                            speed: 0.5 + Math.random() * 1.5 + (currentLevel * 0.1),
+                            direction: Math.random() * Math.PI * 2,
+                            type: enemyType,
+                            lastDirectionChange: Date.now()
+                        });
+                        placed = true;
+                    }
+                }
+            }
+        }
+        
+        // Draw the game
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#0a0a2a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw maze
+            for (let y = 0; y < rows; y++) {
+                for (let x = 0; x < cols; x++) {
+                    if (maze[y][x] === 1) {
+                        ctx.fillStyle = '#1a3a52';
+                        ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                        
+                        // Add glow effect to walls
+                        ctx.shadowColor = '#00aaff';
+                        ctx.shadowBlur = 10;
+                        ctx.strokeStyle = '#00aaff';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+            
+            // Draw exit
+            ctx.beginPath();
+            ctx.arc(exit.x, exit.y, exit.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffff00';
+            ctx.fill();
+            
+            // Add glow effect to exit
+            ctx.shadowColor = '#ffff00';
+            ctx.shadowBlur = 20;
+            ctx.beginPath();
+            ctx.arc(exit.x, exit.y, exit.radius, 0, Math.PI * 2);
+            ctx.strokeStyle = '#ffff00';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            
+            // Draw "EXIT" text
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 12px Orbitron';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('EXIT', exit.x, exit.y);
+            
+            // Draw hearts
+            hearts.forEach(heart => {
+                if (!heart.collected) {
+                    // Draw heart shape
+                    ctx.beginPath();
+                    ctx.moveTo(heart.x, heart.y);
+                    ctx.bezierCurveTo(
+                        heart.x + heart.radius / 2, heart.y - heart.radius / 2,
+                        heart.x + heart.radius, heart.y + heart.radius / 3,
+                        heart.x, heart.y + heart.radius
+                    );
+                    ctx.bezierCurveTo(
+                        heart.x - heart.radius, heart.y + heart.radius / 3,
+                        heart.x - heart.radius / 2, heart.y - heart.radius / 2,
+                        heart.x, heart.y
+                    );
+                    ctx.closePath();
+                    
+                    // Add glow effect to hearts
+                    ctx.shadowColor = '#ff3366';
+                    ctx.shadowBlur = 15;
+                    ctx.fillStyle = '#ff3366';
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            });
+            
+            // Draw enemies
+            enemies.forEach(enemy => {
+                // Draw enemy circle
+                ctx.beginPath();
+                ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+                ctx.fillStyle = enemy.type.color;
+                ctx.fill();
+                
+                // Add glow effect to enemies
+                ctx.shadowColor = enemy.type.color;
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = enemy.type.color;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                
+                // Draw enemy emoji
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(enemy.type.emoji, enemy.x, enemy.y);
+            });
+            
+            // Draw player
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fillStyle = player.color;
+            ctx.fill();
+            
+            // Add glow effect to player
+            ctx.shadowColor = player.color;
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.strokeStyle = player.color;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+        
+        // Update game state
+        function update() {
+            if (!gameRunning) return;
+            
+            // Update enemies
+            enemies.forEach(enemy => {
+                // Change direction occasionally
+                if (Date.now() - enemy.lastDirectionChange > 1000 + Math.random() * 2000) {
+                    enemy.direction = Math.random() * Math.PI * 2;
+                    enemy.lastDirectionChange = Date.now();
+                }
+                
+                // Calculate new position
+                let newX = enemy.x + Math.cos(enemy.direction) * enemy.speed;
+                let newY = enemy.y + Math.sin(enemy.direction) * enemy.speed;
+                
+                // Check collision with walls
+                const gridX = Math.floor(newX / cellSize);
+                const gridY = Math.floor(newY / cellSize);
+                
+                if (gridX >= 0 && gridX < cols && gridY >= 0 && gridY < rows && maze[gridY][gridX] === 0) {
+                    enemy.x = newX;
+                    enemy.y = newY;
+                } else {
+                    // Change direction if hit a wall
+                    enemy.direction = Math.random() * Math.PI * 2;
+                    enemy.lastDirectionChange = Date.now();
+                }
+                
+                // Check collision with player
+                const dx = enemy.x - player.x;
+                const dy = enemy.y - player.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < enemy.radius + player.radius) {
+                    playerHit();
+                }
+            });
+            
+            // Check heart collection
+            hearts.forEach(heart => {
+                if (!heart.collected) {
+                    const dx = heart.x - player.x;
+                    const dy = heart.y - player.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance < heart.radius + player.radius) {
+                        heart.collected = true;
+                        lives++;
+                        livesCount.textContent = lives;
+                        playSound('collect');
+                        speak("Extra life! You collected a heart!");
+                    }
+                }
+            });
+            
+            // Check if player reached exit
+            const dx = exit.x - player.x;
+            const dy = exit.y - player.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance < exit.radius + player.radius) {
+                levelComplete();
+            }
+        }
+        
+        // Handle player hit
+        function playerHit() {
+            lives--;
+            livesCount.textContent = lives;
+            playSound('hit');
+            speak("Ouch! You've been caught by a thyroid ex!");
+            
+            if (lives <= 0) {
+                gameOver();
+            } else {
+                // Reset player position
+                player.x = 50;
+                player.y = 50;
+            }
+        }
+        
+        // Handle game over
+        function gameOver() {
+            gameRunning = false;
+            playSound('gameOver');
+            speak("Game over! You couldn't escape your thyroid exes!");
+            gameOverScreen.style.display = 'block';
+        }
+        
+        // Handle level complete
+        function levelComplete() {
+            gameRunning = false;
+            playSound('levelUp');
+            speak(`Level ${currentLevel} complete! You've escaped this level's thyroid exes!`);
+            levelCompleteScreen.style.display = 'block';
+        }
+        
+        // Start next level
+        function nextLevel() {
+            currentLevel++;
+            levelCount.textContent = currentLevel;
+            levelCompleteScreen.style.display = 'none';
+            
+            // Reset player position
+            player.x = 50;
+            player.y = 50;
+            
+            // Generate new level
+            generateMaze();
+            placeHearts();
+            placeEnemies();
+            
+            gameRunning = true;
+            
+            if (currentLevel > 100) {
+                // Game completed all levels
+                speak("Congratulations! You've completed all 100 levels and escaped all thyroid exes!");
+                alert("Congratulations! You've completed all 100 levels!");
+                currentLevel = 1;
+                levelCount.textContent = currentLevel;
+                lives = 3;
+                livesCount.textContent = lives;
+            }
+        }
+        
+        // Restart game
+        function restartGame() {
+            currentLevel = 1;
+            levelCount.textContent = currentLevel;
+            lives = 3;
+            livesCount.textContent = lives;
+            gameOverScreen.style.display = 'none';
+            
+            // Reset player position
+            player.x = 50;
+            player.y = 50;
+            
+            // Generate new level
+            generateMaze();
+            placeHearts();
+            placeEnemies();
+            
+            gameRunning = true;
+            speak("Game restarted! Good luck escaping your thyroid exes!");
+        }
+        
+        // Play sound effect
+        function playSound(soundName) {
+            if (sounds[soundName]) {
+                sounds[soundName].currentTime = 0;
+                sounds[soundName].play().catch(e => console.log("Audio play failed:", e));
+            }
+        }
+        
+        // Speak text using speech synthesis
+        function speak(text) {
+            if (synth.speaking) {
+                synth.cancel();
+            }
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1.2;
+            utterance.pitch = 1;
+            utterance.volume = 0.8;
+            synth.speak(utterance);
+        }
+        
+        // Game loop
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Mouse move event
+        canvas.addEventListener('mousemove', (e) => {
+            if (!gameRunning) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            // Calculate direction from player to mouse
+            const dx = mouseX - player.x;
+            const dy = mouseY - player.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            // Normalize direction and apply speed
+            if (distance > 5) {
+                const speed = 3;
+                const moveX = (dx / distance) * speed;
+                const moveY = (dy / distance) * speed;
+                
+                // Calculate new position
+                let newX = player.x + moveX;
+                let newY = player.y + moveY;
+                
+                // Check collision with walls
+                const gridX = Math.floor(newX / cellSize);
+                const gridY = Math.floor(newY / cellSize);
+                
+                if (gridX >= 0 && gridX < cols && gridY >= 0 && gridY < rows && maze[gridY][gridX] === 0) {
+                    player.x = newX;
+                    player.y = newY;
+                    playSound('walk');
+                }
+            }
+            
+            // Update arrow indicator position
+            arrowIndicator.style.left = `${player.x}px`;
+            arrowIndicator.style.top = `${player.y - 30}px`;
+            arrowIndicator.style.display = 'block';
+            
+            // Calculate rotation for arrow
+            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+            arrowIndicator.style.transform = `translate(-50%, -50%) rotate(${angle + 90}deg)`;
+        });
+        
+        // Button event listeners
+        restartBtn.addEventListener('click', restartGame);
+        nextLevelBtn.addEventListener('click', nextLevel);
+        
+        // Initialize game
+        init();
+        speak("Welcome to the Thyroid Maze Escape Game! Avoid your thyroid exes and find the exit!");
+    </script>
+</body>
+</html>
